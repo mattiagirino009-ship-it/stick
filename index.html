@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Stickman Swing - Spider-Man Style</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            background-color: #1a1a1a;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            overflow: hidden;
+            font-family: 'Arial', sans-serif;
+            color: #fff;
+            flex-direction: column;
+        }
+
+        #game-container {
+            position: relative;
+        }
+
+        canvas {
+            background: linear-gradient(to bottom, #87CEEB, #E0F6FF);
+            border: 4px solid #fff;
+            border-radius: 8px;
+            box-shadow: 0 0 20px rgba(255, 255, 255, 0.2);
+        }
+
+        .instructions {
+            margin-top: 15px;
+            text-align: center;
+            font-size: 16px;
+        }
+
+        .key {
+            background-color: #333;
+            padding: 2px 8px;
+            border-radius: 4px;
+            color: #00ffcc;
+            font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="game-container">
+        <canvas id="gameCanvas" width="800" height="600"></canvas>
+    </div>
+    
+    <div class="instructions">
+        Premi e tieni premuto <span class="key">SPAZIO</span> o il <span class="key">MOUSE</span> per lanciare la ragnatela e oscillare!
+    </div>
+
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+
+        // Fisica e Giocatore
+        let player = {
+            x: 100,
+            y: 300,
+            vx: 5, // Velocità orizzontale costante
+            vy: 0,
+            radius: 15,
+            color: '#000000',
+            swinging: false,
+            ropeX: 0,
+            ropeY: 0,
+            length: 0,
+            angle: 0,
+            angularVelocity: 0
+        };
+
+        const gravity = 0.3;
+        
+        // Piattaforme su cui oscillare
+        let platforms = [
+            { x: 300, y: 150, width: 120, height: 20 },
+            { x: 550, y: 120, width: 140, height: 20 },
+            { x: 800, y: 180, width: 120, height: 20 },
+            { x: 1050, y: 130, width: 150, height: 20 }
+        ];
+
+        let cameraX = 0;
+        let score = 0;
+
+        function drawStickman(x, y) {
+            ctx.beginPath();
+            // Testa
+            ctx.arc(x, y - 35, 10, 0, Math.PI * 2);
+            ctx.fillStyle = player.color;
+            ctx.fill();
+            ctx.closePath();
+
+            ctx.beginPath();
+            // Corpo
+            ctx.moveTo(x, y - 25);
+            ctx.lineTo(x, y);
+            ctx.lineWidth = 3;
+            ctx.strokeStyle = player.color;
+            ctx.stroke();
+            ctx.closePath();
+
+            // Braccia
+            ctx.beginPath();
+            ctx.moveTo(x, y - 20);
+            ctx.lineTo(x - 10, y - 10);
+            ctx.moveTo(x, y - 20);
+            ctx.lineTo(x + 10, y - 10);
+            ctx.stroke();
+            ctx.closePath();
+
+            // Gambe
+            ctx.beginPath();
+            ctx.moveTo(x, y);
+            ctx.lineTo(x - 8, y + 15);
+            ctx.moveTo(x, y);
+            ctx.lineTo(x + 8, y + 15);
+            ctx.stroke();
+            ctx.closePath();
+        }
+
+        function spawnPlatformIfNeeded() {
+            let lastPlatform = platforms[platforms.length - 1];
+            if (lastPlatform.x < cameraX + 1000) {
+                let newX = lastPlatform.x + 200 + Math.random() * 250;
+                let newY = 100 + Math.random() * 200;
+                platforms.push({ x: newX, y: newY, width: 100 + Math.random() * 80, height: 20 });
+            }
+
+            // Rimuovi piattaforme vecchie
+            platforms = platforms.filter(p => p.x > cameraX - 200);
+        }
+
+        function update() {
+            // Movimento della camera
+            cameraX = player.x - 150;
+
+            if (player.swinging) {
+                // Calcolo del pendolo
+                let dx = player.x - player.ropeX;
+                let dy = player.y - player.ropeY;
+                let currentLength = Math.hypot(dx, dy);
+
+                // Forza centripeta e di gravità
+                let angle = Math.atan2(dy, dx);
+                let force = gravity * Math.sin(angle);
+                
+                player.angularVelocity -= force / 15;
+                player.angularVelocity *= 0.99; // Smorzamento
+
+                player.angle += player.angularVelocity;
+
+                player.x = player.ropeX + player.length * Math.cos(player.angle);
+                player.y = player.ropeY + player.length * Math.sin(player.angle);
+
+                // Regola la lunghezza con i tasti o l'inerzia
+                player.vy = 0;
+            } else {
+                // Gravità normale quando non dondola
+                player.vy += gravity;
+                player.y += player.vy;
+                player.x += player.vx;
+            }
+
+            // Punteggio
+            if (player.x > score) {
+                score = Math.floor(player.x / 10);
+            }
+
+            // Condizione di game over (caduta troppo in basso)
+            if (player.y > canvas.height + 100) {
+                alert("Game Over! Il tuo punteggio è: " + score);
+                resetGame();
+            }
+
+            spawnPlatformIfNeeded();
+        }
+
+        function resetGame() {
+            player.x = 100;
+            player.y = 300;
+            player.vy = 0;
+            player.swinging = false;
+            cameraX = 0;
+            score = 0;
+            platforms = [
+                { x: 300, y: 150, width: 120, height: 20 },
+                { x: 550, y: 120, width: 140, height: 20 },
+                { x: 800, y: 180, width: 120, height: 20 },
+                { x: 1050, y: 130, width: 150, height: 20 }
+            ];
+        }
+
+        function draw() {
+            // Pulizia del canvas
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            // Salva lo stato per gestire la telecamera
+            ctx.save();
+            ctx.translate(-cameraX + 150, 0);
+
+            // Disegna il terreno / pavimento di partenza
+            ctx.fillStyle = '#444';
+            ctx.fillRect(-200, 400, 1500, 300);
+
+            // Disegna le piattaforme
+            ctx.fillStyle = '#654321';
+            platforms.forEach(p => {
+                ctx.fillRect(p.x, p.y, p.width, p.height);
+            });
+
+            // Disegna la ragnatela se oscilla
+            if (player.swinging) {
+                ctx.beginPath();
+                ctx.moveTo(player.ropeX, player.ropeY);
+                ctx.lineTo(player.x, player.y);
+                ctx.strokeStyle = '#ffffff';
+                ctx.lineWidth = 2;
+                ctx.stroke();
+                ctx.closePath();
+            }
+
+            // Disegna il giocatore
+            drawStickman(player.x, player.y);
+
+            // Disegna il punteggio sullo schermo
+            ctx.restore();
+            ctx.fillStyle = '#000';
+            ctx.font = '20px Arial';
+            ctx.fillText("Punteggio: " + score, 20, 35);
+        }
+
+        function loop() {
+            update();
+            draw();
+            requestAnimationFrame(loop);
+        }
+
+        // Funzione per iniziare a dondolare
+        function startSwing() {
+            if (!player.swinging) {
+                // Trova la piattaforma più vicina sopra il giocatore
+                let targetPlatform = null;
+                let minDist = Infinity;
+
+                platforms.forEach(p => {
+                    // Controlla se il giocatore è sotto la piattaforma
+                    if (player.x >= p.x && player.x <= p.x + p.width && player.y > p.y) {
+                        let dist = Math.abs(player.x - (p.x + p.width / 2));
+                        if (dist < minDist) {
+                            minDist = dist;
+                            targetPlatform = p;
+                        }
+                    }
+                });
+
+                if (targetPlatform) {
+                    player.ropeX = targetPlatform.x + targetPlatform.width / 2;
+                    player.ropeY = targetPlatform.y + targetPlatform.height;
+                    
+                    let dx = player.x - player.ropeX;
+                    let dy = player.y - player.ropeY;
+                    player.length = Math.hypot(dx, dy);
+                    player.angle = Math.atan2(dy, dx);
+                    
+                    // Velocità angolare iniziale basata sulla velocità orizzontale
+                    player.angularVelocity = player.vx / player.length;
+                    
+                    player.swinging = true;
+                }
+            }
+        }
+
+        // Funzione per rilasciare la ragnatela
+        function releaseSwing() {
+            if (player.swinging) {
+                player.swinging = false;
+                // Calcola la nuova velocità al rilascio basata sulla tangente del cerchio
+                player.vx = -Math.sin(player.angle) * player.angularVelocity * player.length;
+                player.vy = Math.cos(player.angle) * player.angularVelocity * player.length;
+            }
+        }
+
+        // Event Listeners per Desktop e Mobile
+        window.addEventListener('keydown', (e) => {
+            if (e.code === 'Space') {
+                startSwing();
+            }
+        });
+
+        window.addEventListener('keyup', (e) => {
+            if (e.code === 'Space') {
+                releaseSwing();
+            }
+        });
+
+        // Controlli tramite mouse
+        window.addEventListener('mousedown', startSwing);
+        window.addEventListener('mouseup', releaseSwing);
+
+        // Controlli Touch per dispositivi mobili
+        window.addEventListener('touchstart', startSwing);
+        window.addEventListener('touchend', releaseSwing);
+
+        // Avvio del gioco
+        loop();
+    </script>
+</body>
+</html>
